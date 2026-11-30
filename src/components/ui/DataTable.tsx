@@ -31,6 +31,9 @@ type DataTableProps<T extends DataRow> = {
   total?: number
   onPageChange?: (page: number) => void
   pageSizeOptions?: number[]
+  onPageSizeChange?: (size: number) => void
+  /** When provided, the parent owns search (e.g. server-side) and rows are not filtered locally. */
+  onSearchChange?: (query: string) => void
   toolbarFill?: boolean
 }
 
@@ -50,12 +53,15 @@ export default function DataTable<T extends DataRow>({
   total: serverTotal,
   onPageChange,
   pageSizeOptions,
+  onPageSizeChange,
+  onSearchChange,
   toolbarFill = false,
 }: DataTableProps<T>) {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<{ key: string | null; dir: 'asc' | 'desc' }>({ key: null, dir: 'asc' })
   const [internalPage, setInternalPage] = useState(1)
-  const [pageSize, setPageSize] = useState(initialPageSize)
+  const [internalPageSize, setInternalPageSize] = useState(initialPageSize)
+  const pageSize = onPageSizeChange ? initialPageSize : internalPageSize
   const [expanded, setExpanded] = useState<string | number | null>(null)
 
   const activePage = controlledPage !== undefined ? controlledPage : internalPage
@@ -69,7 +75,7 @@ export default function DataTable<T extends DataRow>({
     setSort((prev) => (prev.key === key ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }))
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
+    const q = onSearchChange ? '' : query.trim().toLowerCase()
     const list = q
       ? rows.filter((r) => searchKeys.some((k) => String(r[k] ?? '').toLowerCase().includes(q)))
       : rows
@@ -79,22 +85,24 @@ export default function DataTable<T extends DataRow>({
       const cmp = String(a[sort.key] ?? '').localeCompare(String(b[sort.key] ?? ''), undefined, { numeric: true })
       return sort.dir === 'asc' ? cmp : -cmp
     })
-  }, [rows, query, sort, searchKeys])
+  }, [rows, query, sort, searchKeys, onSearchChange])
 
   const pageCount = serverTotal != null ? Math.max(1, Math.ceil(serverTotal / pageSize)) : Math.max(1, Math.ceil(filtered.length / pageSize))
   const safePage = Math.min(activePage, pageCount)
-  const slice = serverTotal != null ? rows : filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const slice = serverTotal != null ? filtered : filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   const onSearch = (value: string) => {
     setQuery(value)
     if (controlledPage === undefined) setInternalPage(1)
     onPageChange?.(1)
+    onSearchChange?.(value)
   }
 
-  const onPageSizeChange = (size: number) => {
-    setPageSize(size)
+  const handlePageSizeChange = (size: number) => {
+    if (!onPageSizeChange) setInternalPageSize(size)
     if (controlledPage === undefined) setInternalPage(1)
     onPageChange?.(1)
+    onPageSizeChange?.(size)
   }
 
   const toggleExpanded = (id: string | number) => setExpanded((prev) => (prev === id ? null : id))
@@ -216,7 +224,7 @@ export default function DataTable<T extends DataRow>({
         pageSize={pageSize}
         total={serverTotal ?? filtered.length}
         onPageChange={handlePageChange}
-        onPageSizeChange={onPageSizeChange}
+        onPageSizeChange={handlePageSizeChange}
         pageSizeOptions={pageSizeOptions}
       />
     </div>

@@ -22,6 +22,8 @@ export const API_BASE_URL = {
   stpMonitoring: import.meta.env.VITE_STP_MONITORING_API_URL ?? '/stp-monitoring-api',
   // Support ticket service (catalog/stp-support-ticket). Proxied to keep the https site free of mixed content.
   supportTicket: import.meta.env.VITE_SUPPORT_TICKET_API_URL ?? '/support-api',
+  // User activity audit trail microservice (8912)
+  activityLog: import.meta.env.VITE_ACTIVITY_LOG_API_URL ?? '/activity-log-api',
 } as const
 
 export const STREAM_BASE_URL = import.meta.env.VITE_STREAM_BASE ?? 'https://stream.karnics.com'
@@ -96,5 +98,13 @@ export const ENDPOINTS = {
     byId: (id: string | number) => `/users/${encodeURIComponent(id)}`,
     page: (page: number, size: number) => `/users/page?page=${page}&size=${size}`,
     auditLogs: '/audit-logs',
+  },
+  activityLogs: {
+    base: '/activity-logs',
+    summary: '/activity-logs/summary',
+    metadata: '/activity-logs/metadata',
+    byId: (id: string | number) => `/activity-logs/${encodeURIComponent(id)}`,
+    events: '/activity-logs/events',
+    batchEvents: '/activity-logs/events/batch',
   },
 } as const
