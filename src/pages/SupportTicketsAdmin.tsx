@@ -136,6 +136,11 @@ export default function SupportTicketsAdmin() {
 
   const markPending = () => perform(() => adminTicketApi.updateStatus(id, 'ACTION_REQUIRED'))
 
+  // Assignment keeps the ticket open; it only reloads the detail and list.
+  const assignTicket = async (assigneeId: string) => {
+    if (!(await perform(() => adminTicketApi.assign(id, assigneeId)))) throw new Error('Assignment not saved')
+  }
+
   const closeTicket = async () => {
     if (await perform(() => adminTicketApi.updateStatus(id, 'CLOSED'))) navigate('/support-tickets-admin')
   }
@@ -155,6 +160,7 @@ export default function SupportTicketsAdmin() {
           ticket={currentDetail}
           onMarkPending={markPending}
           onClose={closeTicket}
+          onAssign={assignTicket}
           onSend={sendReply}
           onDownloadAttachment={downloadAttachment}
         />

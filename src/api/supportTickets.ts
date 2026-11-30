@@ -1,6 +1,5 @@
 import { authFetch } from '../auth/session'
 import { API_BASE_URL, ENDPOINTS } from '../config/api'
-import { DUMMY_SUPPORT_TICKETS } from '../data/supportTicketDummy'
 
 const SUPPORT_API = API_BASE_URL.supportTicket
 
@@ -291,20 +290,12 @@ export function fetchTicketCategories(): Promise<ApiCategory[]> {
   return request<ApiCategory[]>(ENDPOINTS.supportTickets.categories)
 }
 
-function dummyTicketList(search?: string, size = 100): ApiTicketListItem[] {
-  const term = search?.trim().toLowerCase()
-  return DUMMY_SUPPORT_TICKETS.filter(
-    (t) => !term || t.ticketNo.toLowerCase().includes(term) || t.subject.toLowerCase().includes(term),
-  ).slice(0, size)
-}
-
 export async function fetchTicketRows(filters: {
   from: string
   to: string
   search?: string
   size?: number
 }): Promise<SupportTicketRow[]> {
-  return dummyTicketList(filters.search, filters.size).map(toRow)
   const params = new URLSearchParams({ from: filters.from, to: filters.to, size: String(filters.size ?? 100) })
   if (filters.search?.trim()) params.set('search', filters.search.trim())
   const page = await request<ApiPage<ApiTicketListItem>>(`${ENDPOINTS.supportTickets.tickets}?${params}`)
@@ -312,17 +303,11 @@ export async function fetchTicketRows(filters: {
 }
 
 export function fetchTicketSummary(from: string, to: string): Promise<ApiSummary> {
-  const byStatus: Record<string, number> = {}
-  for (const t of DUMMY_SUPPORT_TICKETS) byStatus[t.status] = (byStatus[t.status] ?? 0) + 1
-  return Promise.resolve({ total: DUMMY_SUPPORT_TICKETS.length, byStatus })
+  const params = new URLSearchParams({ from, to })
+  return request<ApiSummary>(`${ENDPOINTS.supportTickets.summary}?${params}`)
 }
 
 export async function fetchTicketView(ticketNo: string, categories: ApiCategory[]): Promise<SupportTicketDetail> {
-  const dummy = DUMMY_SUPPORT_TICKETS.find((t) => t.ticketNo === ticketNo)
-  if (dummy) {
-    const { messages, timeline, ...detail } = dummy
-    return toTicketDetail(detail, categories, messages, timeline)
-  }
   const path = ENDPOINTS.supportTickets
   const [detail, messages, timeline] = await Promise.all([
     request<ApiTicketDetail>(path.byNo(ticketNo)),
@@ -386,14 +371,14 @@ export function downloadTicketAttachment(ticketNo: string, attachment: { id: num
 
 /** Admin endpoints (ROLE_ADMIN). */
 export const adminTicketApi = {
-  list(filters: { from: string; to: string; status?: string; assigneeId?: number; search?: string; size?: number }) {
+  list(filters: { from: string; to: string; status?: string; assigneeId?: string; search?: string; size?: number }) {
     const params = new URLSearchParams({ from: filters.from, to: filters.to, size: String(filters.size ?? 100) })
     if (filters.status) params.set('status', filters.status)
-    if (filters.assigneeId != null) params.set('assigneeId', String(filters.assigneeId))
+    if (filters.assigneeId) params.set('assigneeId', filters.assigneeId)
     if (filters.search?.trim()) params.set('search', filters.search.trim())
     return request<ApiPage<ApiTicketListItem>>(`${ENDPOINTS.supportTickets.admin.tickets}?${params}`)
   },
-  assign(ticketNo: string, assigneeId: number) {
+  assign(ticketNo: string, assigneeId: string) {
     return request<ApiTicketDetail>(ENDPOINTS.supportTickets.admin.assign(ticketNo), jsonInit('PATCH', { assigneeId }))
   },
   updateStatus(ticketNo: string, status: string) {
@@ -410,17 +395,11 @@ export async function fetchAdminTicketRows(filters: {
   search?: string
   size?: number
 }): Promise<AdminTicketRow[]> {
-  return dummyTicketList(filters.search, filters.size).map(toAdminRow)
   const page = await adminTicketApi.list(filters)
   return page.content.map(toAdminRow)
 }
 
 export async function fetchAdminTicketView(ticketNo: string, categories: ApiCategory[]): Promise<SupportTicketDetail> {
-  const dummy = DUMMY_SUPPORT_TICKETS.find((t) => t.ticketNo === ticketNo)
-  if (dummy) {
-    const { messages, timeline, ...detail } = dummy
-    return toTicketDetail(detail, categories, messages, timeline)
-  }
   const path = ENDPOINTS.supportTickets.admin
   const [detail, messages, timeline] = await Promise.all([
     request<ApiTicketDetail>(path.byNo(ticketNo)),
