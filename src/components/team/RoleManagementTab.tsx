@@ -7,6 +7,8 @@ import RoleCard from './RoleCard'
 import CreateRoleModal from './CreateRoleModal'
 import ConfirmModal from '../ui/ConfirmModal'
 import RoleUsersModal from './RoleUsersModal'
+import { useAuth } from '../../auth/AuthContext'
+import { recordActivityEvent } from '../../api/activityLogs'
 import {
   fetchRoles,
   createRole,
@@ -19,6 +21,7 @@ import {
 const PlusIcon = ico('fluent:add-24-filled')
 
 export default function RoleManagementTab({ onViewUsers }: { onViewUsers?: (roleName: string) => void }) {
+  const auth = useAuth()
   const [roles, setRoles] = useState<RoleCardItem[]>([])
   const [loading, setLoading] = useState(true)
   const [apiError, setApiError] = useState('')
@@ -58,21 +61,72 @@ export default function RoleManagementTab({ onViewUsers }: { onViewUsers?: (role
   const saveRole = async (payload: RoleRequest) => {
     if (editing) {
       await updateRole(editing.id, payload)
+      recordActivityEvent({
+        serviceName: 'role-service',
+        action: 'UPDATE',
+        category: 'ROLE_CHANGE',
+        module: 'Role Management',
+        description: `Updated permissions/details for role "${payload.name || editing.name}"`,
+        actorName: auth.name || 'Admin',
+        actorEmail: auth.email || '',
+        actorRole: auth.role || 'Admin',
+        targetId: String(editing.id),
+        targetName: payload.name || editing.name,
+        targetType: 'Role',
+        endpoint: `/api/roles/${editing.id}`,
+        httpMethod: 'PUT',
+        statusCode: 200,
+        outcome: 'SUCCESS',
+      }).catch(() => {})
       await loadRoles()
       return
     }
 
     await createRole(payload)
+    recordActivityEvent({
+      serviceName: 'role-service',
+      action: 'CREATE',
+      category: 'ROLE_CHANGE',
+      module: 'Role Management',
+      description: `Created role "${payload.name}"`,
+      actorName: auth.name || 'Admin',
+      actorEmail: auth.email || '',
+      actorRole: auth.role || 'Admin',
+      targetName: payload.name,
+      targetType: 'Role',
+      endpoint: '/api/roles',
+      httpMethod: 'POST',
+      statusCode: 201,
+      outcome: 'SUCCESS',
+    }).catch(() => {})
     await loadRoles()
   }
 
   // 7. DELETE /api/roles/{id}
   const confirmDelete = async () => {
     if (!pendingDelete || deleting) return
+    const target = pendingDelete
     try {
       setDeleting(true)
       setDeleteError('')
-      await deleteRole(pendingDelete.id)
+      await deleteRole(target.id)
+      recordActivityEvent({
+        serviceName: 'role-service',
+        action: 'DELETE',
+        category: 'ROLE_CHANGE',
+        module: 'Role Management',
+        description: `Deleted role "${target.name}"`,
+        actorName: auth.name || 'Admin',
+        actorEmail: auth.email || '',
+        actorRole: auth.role || 'Admin',
+        targetId: String(target.id),
+        targetName: target.name,
+        targetType: 'Role',
+        endpoint: `/api/roles/${target.id}`,
+        httpMethod: 'DELETE',
+        statusCode: 200,
+        outcome: 'SUCCESS',
+      }).catch(() => {})
       setPendingDelete(null)
       await loadRoles()
     } catch (err: any) {

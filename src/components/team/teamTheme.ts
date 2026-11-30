@@ -37,9 +37,44 @@ export const ROLE_TONE = {
   Viewer: 'slate',
 }
 
-export const ACTION_TONE = {
+export const ACTION_TONE: Record<string, 'ok' | 'warn' | 'danger' | 'slate' | 'brand' | 'orange' | 'violet'> = {
+  // UI Display labels
   'Role Updated': 'violet',
+  'Role Change': 'violet',
+  'Permission Change': 'violet',
   'User Removed': 'danger',
+  'User Deleted': 'danger',
   'Status Change': 'warn',
   'Member Added': 'ok',
+  'User Created': 'ok',
+  'Login': 'brand',
+  'Logout': 'slate',
+  'Login Failed': 'danger',
+  'Password Change': 'warn',
+  'Create': 'ok',
+  'Update': 'violet',
+  'Delete': 'danger',
+  'View': 'slate',
+  'Export': 'brand',
+  'Assign': 'brand',
+  // Backend Enum values
+  ROLE_CHANGE: 'violet',
+  PERMISSION_CHANGE: 'violet',
+  STATUS_CHANGE: 'warn',
+  CREATE: 'ok',
+  UPDATE: 'violet',
+  DELETE: 'danger',
+  LOGIN: 'brand',
+  LOGOUT: 'slate',
+  LOGIN_FAILED: 'danger',
+  PASSWORD_CHANGE: 'warn',
+  VIEW: 'slate',
+  EXPORT: 'brand',
+  ASSIGN: 'brand',
+  OTHER: 'slate',
+}
+
+export const getActionTone = (action?: string) => {
+  if (!action) return 'slate'
+  return ACTION_TONE[action] || ACTION_TONE[action.toUpperCase()] || 'slate'
 }
