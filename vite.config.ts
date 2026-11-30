@@ -144,6 +144,12 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/stp-monitoring-api/, '/api'),
         },
+        '/activity-log-api': {
+          target: env.VITE_ACTIVITY_LOG_API_BASE_URL || 'http://45.195.229.15:8912',
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/activity-log-api/, '/api'),
+          configure: withBearerFromCookie,
+        },
       },
     },
   }

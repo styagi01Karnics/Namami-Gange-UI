@@ -12,6 +12,8 @@ import AddUserModal from './AddUserModal'
 import ConfirmModal from '../ui/ConfirmModal'
 import { ROLE_TONE } from './teamTheme'
 import { downloadCsv } from '../../lib/csv'
+import { useAuth } from '../../auth/AuthContext'
+import { recordActivityEvent } from '../../api/activityLogs'
 import {
   fetchUsersPage,
   createUser,
@@ -122,6 +124,7 @@ export default function UserManagementTab({
   roleFilter?: string
   onRoleFilterChange?: (role: string) => void
 }) {
+  const auth = useAuth()
   const [users, setUsers] = useState<UserItem[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -212,6 +215,22 @@ export default function UserManagementTab({
       status: userPayload.status,
     } as UserRequest
     await createUser(payload)
+    recordActivityEvent({
+      serviceName: 'user-service',
+      action: 'CREATE',
+      category: 'USER_ACTION',
+      module: 'User Management',
+      description: `Added user ${userPayload.firstName || ''} ${userPayload.lastName || ''} (${userPayload.email})`,
+      actorName: auth.name || 'Admin',
+      actorEmail: auth.email || '',
+      actorRole: auth.role || 'Admin',
+      targetName: `${userPayload.firstName || ''} ${userPayload.lastName || ''}`.trim() || userPayload.email,
+      targetType: 'User',
+      endpoint: '/api/users',
+      httpMethod: 'POST',
+      statusCode: 201,
+      outcome: 'SUCCESS',
+    }).catch(() => {})
     await loadUsers()
   }
 
@@ -223,9 +242,33 @@ export default function UserManagementTab({
   // PATCH /api/users/{id}
   const saveEdit = async () => {
     if (!editingId) return
+    const userRow = users.find((u) => u.id === editingId)
+    const isRoleChange = Boolean(draft.role && draft.role !== userRow?.role)
+    const isStatusChange = Boolean(draft.status && draft.status !== userRow?.status)
     try {
       setSavingEdit(true)
       await patchUser(editingId, { role: draft.role, status: draft.status })
+      recordActivityEvent({
+        serviceName: 'user-service',
+        action: isRoleChange ? 'ROLE_CHANGE' : isStatusChange ? 'STATUS_CHANGE' : 'UPDATE',
+        category: isRoleChange ? 'ROLE_CHANGE' : isStatusChange ? 'STATUS_CHANGE' : 'USER_ACTION',
+        module: 'User Management',
+        description: isRoleChange
+          ? `Role updated: ${userRow?.role || '—'} → ${draft.role}`
+          : isStatusChange
+          ? `Status changed: ${userRow?.status || '—'} → ${draft.status}`
+          : `Updated user profile for ${userRow?.name || editingId}`,
+        actorName: auth.name || 'Admin',
+        actorEmail: auth.email || '',
+        actorRole: auth.role || 'Admin',
+        targetId: String(editingId),
+        targetName: userRow?.name || userRow?.email,
+        targetType: 'User',
+        endpoint: `/api/users/${editingId}`,
+        httpMethod: 'PATCH',
+        statusCode: 200,
+        outcome: 'SUCCESS',
+      }).catch(() => {})
       setEditingId(null)
       await loadUsers()
     } catch (err: any) {
@@ -238,10 +281,28 @@ export default function UserManagementTab({
   // DELETE /api/users/{id}
   const confirmDelete = async () => {
     if (!pendingDelete) return
+    const target = pendingDelete
     try {
       setDeleteError('')
-      await deleteUser(pendingDelete.id)
-      if (pendingDelete.id === editingId) setEditingId(null)
+      await deleteUser(target.id)
+      recordActivityEvent({
+        serviceName: 'user-service',
+        action: 'DELETE',
+        category: 'USER_ACTION',
+        module: 'User Management',
+        description: `User removed from team: ${target.name} (${target.email})`,
+        actorName: auth.name || 'Admin',
+        actorEmail: auth.email || '',
+        actorRole: auth.role || 'Admin',
+        targetId: String(target.id),
+        targetName: target.name || target.email,
+        targetType: 'User',
+        endpoint: `/api/users/${target.id}`,
+        httpMethod: 'DELETE',
+        statusCode: 200,
+        outcome: 'SUCCESS',
+      }).catch(() => {})
+      if (target.id === editingId) setEditingId(null)
       setPendingDelete(null)
       await loadUsers()
     } catch (err: any) {
