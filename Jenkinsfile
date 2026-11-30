@@ -1,3 +1,5 @@
+import groovy.json.JsonOutput
+
 
 properties([
     buildDiscarder(logRotator(numToKeepStr: '3')),
@@ -31,6 +33,119 @@ timestamps {
         env.DEPLOY_EPOCH = ''
         env.SHORT_COMMIT = ''
         env.BRANCH_NAME_SAFE = ''
+
+        // ==========================================================
+        // TEAMS NOTIFICATION - DEV AND UAT ONLY
+        // SUCCESS: first successful build only
+        // FAILED: every failed build
+        // RECOVERED: first success after FAILURE/UNSTABLE
+        // ==========================================================
+
+        def sendTeamsNotification = { String status, String branchName ->
+
+            def normalizedBranch = (branchName ?: '')
+                .trim()
+                .replaceFirst('(?i)^refs/heads/', '')
+                .replaceFirst('(?i)^origin/', '')
+                .toLowerCase()
+
+            if (!(normalizedBranch in ['dev', 'uat'])) {
+                echo "Teams notification skipped for branch: ${normalizedBranch ?: 'unknown'}"
+                return
+            }
+
+            try {
+                def statusColor = [
+                    'SUCCESS'  : 'Good',
+                    'FAILED'   : 'Attention',
+                    'RECOVERED': 'Warning'
+                ][status] ?: 'Default'
+
+                def statusTitle = [
+                    'SUCCESS'  : 'Namami-Gange UI - First Build Successful',
+                    'FAILED'   : 'Namami-Gange UI - Build Failed',
+                    'RECOVERED': 'Namami-Gange UI - Build Recovered'
+                ][status] ?: 'Namami-Gange UI - Build Update'
+
+                def cardPayload = [
+                    type: 'message',
+                    attachments: [[
+                        contentType: 'application/vnd.microsoft.card.adaptive',
+                        content: [
+                            '$schema': 'http://adaptivecards.io/schemas/adaptive-card.json',
+                            type: 'AdaptiveCard',
+                            version: '1.4',
+                            body: [
+                                [
+                                    type: 'TextBlock',
+                                    text: statusTitle,
+                                    weight: 'Bolder',
+                                    size: 'Large',
+                                    color: statusColor,
+                                    wrap: true
+                                ],
+                                [
+                                    type: 'TextBlock',
+                                    text: 'Project: Namami-Gange UI',
+                                    weight: 'Bolder',
+                                    wrap: true
+                                ],
+                                [
+                                    type: 'FactSet',
+                                    facts: [
+                                        [title: 'Branch', value: normalizedBranch],
+                                        [title: 'Build', value: "#${env.BUILD_NUMBER}"],
+                                        [title: 'Status', value: status],
+                                        [title: 'Commit', value: env.SHORT_COMMIT ?: 'N/A']
+                                    ]
+                                ]
+                            ],
+                            actions: [[
+                                type: 'Action.OpenUrl',
+                                title: 'Open Jenkins Build',
+                                url: env.BUILD_URL
+                            ]]
+                        ]
+                    ]]
+                ]
+
+                writeFile(
+                    file: 'teams-notification.json',
+                    text: JsonOutput.toJson(cardPayload)
+                )
+
+                withCredentials([
+                    string(
+                        credentialsId: 'teams-jenkins-webhook',
+                        variable: 'TEAMS_WEBHOOK_URL'
+                    )
+                ]) {
+                    sh '''
+                        set +x
+
+                        HTTP_CODE=$(curl -sS \
+                            --output teams-response.txt \
+                            --write-out "%{http_code}" \
+                            --max-time 20 \
+                            --header "Content-Type: application/json" \
+                            --data-binary @teams-notification.json \
+                            "$TEAMS_WEBHOOK_URL" || true)
+
+                        echo "Teams webhook HTTP status: ${HTTP_CODE:-request-failed}"
+
+                        case "$HTTP_CODE" in
+                            2*) echo "Teams notification request completed." ;;
+                            *) echo "WARNING: Teams notification was not accepted." ;;
+                        esac
+                    '''
+                }
+
+                sh 'rm -f teams-notification.json teams-response.txt'
+
+            } catch (notificationError) {
+                echo "WARNING: Teams notification failed: ${notificationError.getMessage()}"
+            }
+        }
 
         try {
 
@@ -856,9 +971,32 @@ was performed.
 """
             }
 
+            // Send SUCCESS only for the first successful build in this branch.
+            // Send RECOVERED only when the immediately preceding build failed/unstable.
+            // Normal consecutive successful builds do not send notifications.
+            if (env.BRANCH_NAME_SAFE in ['dev', 'uat']) {
+
+                def previousBuild = currentBuild.previousBuild
+                def previousResult = previousBuild?.result
+
+                if (previousBuild == null) {
+                    sendTeamsNotification('SUCCESS', env.BRANCH_NAME_SAFE)
+                }
+                else if (previousResult in ['FAILURE', 'UNSTABLE']) {
+                    sendTeamsNotification('RECOVERED', env.BRANCH_NAME_SAFE)
+                }
+                else {
+                    echo "Teams notification skipped: previous build result was ${previousResult ?: 'unknown'}."
+                }
+            }
+
         } catch (err) {
 
             currentBuild.result = 'FAILURE'
+
+            // Notify every failed dev/uat build. Other branches are ignored.
+            def notificationBranch = env.BRANCH_NAME_SAFE ?: env.BRANCH_NAME
+            sendTeamsNotification('FAILED', notificationBranch)
 
             echo """
 ================================================
