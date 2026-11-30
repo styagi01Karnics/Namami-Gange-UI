@@ -6,11 +6,17 @@ import RoleManagementTab from '../components/team/RoleManagementTab'
 import TeamTabs from '../components/team/TeamTabs'
 import UserManagementTab from '../components/team/UserManagementTab'
 const TEAM_TABS = ['User Management', 'Role Management', 'Audit Logs']
+const ADMIN_ROLE_NAMES = ['Admin', 'Super Admin']
+const ADMIN_ONLY_TABS = ['Audit Logs']
 
 export default function TeamManagement() {
-  const { can } = useAuth()
-  // Only show team tabs the user's role grants under the team module.
-  const visibleTeamTabs = useMemo(() => TEAM_TABS.filter((label) => can('team', label)), [can])
+  const { can, role } = useAuth()
+  const isAdmin = role !== null && ADMIN_ROLE_NAMES.includes(role)
+  // Only show team tabs the user's role grants under the team module; admin-only tabs also need an admin role.
+  const visibleTeamTabs = useMemo(
+    () => TEAM_TABS.filter((label) => can('team', label) && (isAdmin || !ADMIN_ONLY_TABS.includes(label))),
+    [can, isAdmin],
+  )
   const [selectedTab, setTab] = useState(TEAM_TABS[0])
   const tab = visibleTeamTabs.includes(selectedTab) ? selectedTab : visibleTeamTabs[0]
   const [userRoleFilter, setUserRoleFilter] = useState('All Roles')
@@ -35,7 +41,7 @@ export default function TeamManagement() {
         />
       )}
       {tab === 'Role Management' && <RoleManagementTab onViewUsers={viewRoleUsers} />}
-      {tab === 'Audit Logs' && <AuditLogsTab onExportPdf={exportPdf} />}
+      {tab === 'Audit Logs' &&       <AuditLogsTab />}
 
       {printDoc && (
         <PrintDocument

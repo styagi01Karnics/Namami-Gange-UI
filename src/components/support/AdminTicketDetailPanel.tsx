@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import Button from '../ui/Button'
 import TicketConversation from './TicketConversation'
 import TicketIssueDetails from './TicketIssueDetails'
@@ -13,16 +14,34 @@ export default function AdminTicketDetailPanel({
   ticket,
   onMarkPending,
   onClose,
+  onAssign,
   onSend,
   onDownloadAttachment,
 }: {
   ticket: any
   onMarkPending: () => void
   onClose: () => void
+  onAssign: (assigneeId: string) => Promise<void>
   onSend: (text: string) => Promise<void>
   onDownloadAttachment: (attachment: any) => void
 }) {
   const closed = ticket.status === 'Closed'
+  const [assigneeId, setAssigneeId] = useState('')
+  const [assigning, setAssigning] = useState(false)
+
+  const submitAssign = async () => {
+    const value = assigneeId.trim()
+    if (!value) return
+    setAssigning(true)
+    try {
+      await onAssign(value)
+      setAssigneeId('')
+    } catch {
+      // The page shows the error banner and keeps the typed value for a retry.
+    } finally {
+      setAssigning(false)
+    }
+  }
 
   return (
     <div className="flex flex-col gap-[16px] pb-[22px]">
@@ -30,7 +49,20 @@ export default function AdminTicketDetailPanel({
         <div className="flex flex-wrap items-start justify-between gap-[16px]">
           <TicketIdentity ticket={ticket} />
 
-          <div className="flex items-center gap-[10px]">
+          <div className="flex flex-wrap items-center gap-[10px]">
+            <input
+              type="text"
+              aria-label="Assignee ID"
+              placeholder="Assignee ID"
+              value={assigneeId}
+              maxLength={100}
+              disabled={closed || assigning}
+              onChange={(e) => setAssigneeId(e.target.value)}
+              className="h-[36px] w-[160px] rounded-[8px] border border-line bg-white px-[10px] text-[13px] text-ink outline-none focus:border-brand disabled:opacity-60"
+            />
+            <Button variant="ghost" onClick={submitAssign} disabled={closed || assigning || !assigneeId.trim()}>
+              {assigning ? 'Assigning…' : 'Assign'}
+            </Button>
             <Button variant="warning" onClick={onMarkPending} disabled={closed}>
               Mark as Pending
             </Button>
