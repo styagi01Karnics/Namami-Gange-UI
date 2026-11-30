@@ -3,7 +3,7 @@
  */
 export default function TeamTabs({ tabs, active, onChange, className = '' }) {
   return (
-    <div className={`scroll-thin overflow-x-auto ${className}`}>
+    <div className={`scroll-thin sticky top-0 z-20 -mt-[2px] overflow-x-auto pb-[4px] pt-[6px] ${className}`}>
       <div className="inline-flex items-center gap-[8px] rounded-[10px] bg-white/80 p-[4px] shadow-card">
         {tabs.map((tab) => {
           const isActive = active === tab
