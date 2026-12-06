@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import DateRangeField, { parseDateRangeLabel } from '../components/ui/DateRangeField'
+import DateRangeField, { currentMonthDateRange, parseDateRangeLabel } from '../components/ui/DateRangeField'
 import SoftStatCardsRow from '../components/ui/SoftStatCard'
 import AdminTicketDetailPanel from '../components/support/AdminTicketDetailPanel'
 import AdminTicketTable from '../components/support/AdminTicketTable'
@@ -15,7 +15,6 @@ import {
   fetchTicketCategories,
   toIsoDate,
 } from '../api/supportTickets'
-import { defaultDateRange } from '../data/mockData'
 
 const adminTicketColumns = [
   { key: 'id', label: 'Ticket ID', width: '10%', sortable: true },
@@ -56,7 +55,7 @@ function ErrorBanner({ message }: { message: string }) {
 export default function SupportTicketsAdmin() {
   const { ticketId } = useParams()
   const navigate = useNavigate()
-  const [range, setRange] = useState(defaultDateRange)
+  const [range, setRange] = useState(currentMonthDateRange)
   const [categories, setCategories] = useState<ApiCategory[]>([])
   const [rows, setRows] = useState<AdminTicketRow[]>([])
   const [listKey, setListKey] = useState(0)

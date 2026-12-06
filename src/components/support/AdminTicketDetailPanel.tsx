@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Button from '../ui/Button'
+import { useAuth } from '../../auth/AuthContext'
 import TicketConversation from './TicketConversation'
 import TicketIssueDetails from './TicketIssueDetails'
 import TicketTimeline from './TicketTimeline'
@@ -25,6 +26,8 @@ export default function AdminTicketDetailPanel({
   onSend: (text: string) => Promise<void>
   onDownloadAttachment: (attachment: any) => void
 }) {
+  const { can } = useAuth()
+  const canManage = can('support', 'Manage Tickets')
   const closed = ticket.status === 'Closed'
   const [assigneeId, setAssigneeId] = useState('')
   const [assigning, setAssigning] = useState(false)
@@ -49,6 +52,7 @@ export default function AdminTicketDetailPanel({
         <div className="flex flex-wrap items-start justify-between gap-[16px]">
           <TicketIdentity ticket={ticket} />
 
+          {canManage && (
           <div className="flex flex-wrap items-center gap-[10px]">
             <input
               type="text"
@@ -70,6 +74,7 @@ export default function AdminTicketDetailPanel({
               {closed ? 'Ticket Closed' : 'Close Ticket'}
             </Button>
           </div>
+          )}
         </div>
 
         <div className="mt-[16px] grid grid-cols-3 gap-[16px]">
