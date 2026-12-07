@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ico } from '../components/ui/Ico'
 import Button from '../components/ui/Button'
-import DateRangeField, { parseDateRangeLabel } from '../components/ui/DateRangeField'
+import DateRangeField, { currentMonthDateRange, parseDateRangeLabel } from '../components/ui/DateRangeField'
 import SoftStatCardsRow from '../components/ui/SoftStatCard'
 import RaiseTicketModal from '../components/support/RaiseTicketModal'
 import SupportTicketTable from '../components/support/SupportTicketTable'
@@ -23,7 +23,7 @@ import {
   postTicketMessage,
   toIsoDate,
 } from '../api/supportTickets'
-import { defaultDateRange } from '../data/mockData'
+import { useAuth } from '../auth/AuthContext'
 
 const PlusIcon = ico('fluent:add-24-filled')
 
@@ -64,7 +64,7 @@ function ErrorBanner({ message }: { message: string }) {
 export default function SupportTickets() {
   const { ticketId } = useParams()
   const navigate = useNavigate()
-  const [range, setRange] = useState(defaultDateRange)
+  const [range, setRange] = useState(currentMonthDateRange)
   const [categories, setCategories] = useState<ApiCategory[]>([])
   const [rows, setRows] = useState<SupportTicketRow[]>([])
   const [summary, setSummary] = useState<ApiSummary | null>(null)
@@ -76,6 +76,8 @@ export default function SupportTickets() {
   const [detailError, setDetailError] = useState('')
   const [actionError, setActionError] = useState('')
   const [modalOpen, setModalOpen] = useState(false)
+  const { can } = useAuth()
+  const canRaise = can('support', 'Raise Tickets')
 
   useEffect(() => {
     fetchTicketCategories()
@@ -202,10 +204,12 @@ export default function SupportTickets() {
 
       <div className="flex flex-wrap items-center justify-end gap-[14px]">
         <DateRangeField value={range} onChange={setRange} className="w-[280px]" />
-        <Button onClick={() => setModalOpen(true)}>
-          Raise Ticket
-          <PlusIcon size={16} />
-        </Button>
+        {canRaise && (
+          <Button onClick={() => setModalOpen(true)}>
+            Raise Ticket
+            <PlusIcon size={16} />
+          </Button>
+        )}
       </div>
 
       <SoftStatCardsRow items={stats} columns={5} gap={14} />
