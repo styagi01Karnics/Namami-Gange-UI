@@ -971,30 +971,55 @@ was performed.
 """
             }
 
-            // Send SUCCESS only for the first successful build in this branch.
-            // Send RECOVERED only when the immediately preceding build failed/unstable.
-            // Normal consecutive successful builds do not send notifications.
+            // Teams notifications are enabled only for dev and uat.
+            // Send SUCCESS for the first successful build in this branch.
+            // Send RECOVERED when this build succeeds after one or more
+            // FAILURE/UNSTABLE builds since the most recent SUCCESS.
+            // Consecutive successful builds do not send notifications.
             if (env.BRANCH_NAME_SAFE in ['dev', 'uat']) {
 
                 def previousBuild = currentBuild.previousBuild
-                def previousResult = previousBuild?.result
+                boolean failureSinceLastSuccess = false
+                boolean previousSuccessFound = false
 
-                if (previousBuild == null) {
-                    sendTeamsNotification('SUCCESS', env.BRANCH_NAME_SAFE)
+                while (previousBuild != null) {
+
+                    def previousResult = previousBuild.result
+
+                    echo "Checking previous build #${previousBuild.number}: ${previousResult}"
+
+                    // Stop when the most recent successful build is reached.
+                    if (previousResult == 'SUCCESS') {
+                        previousSuccessFound = true
+                        echo "Last successful build found: #${previousBuild.number}"
+                        break
+                    }
+
+                    if (previousResult in ['FAILURE', 'UNSTABLE']) {
+                        failureSinceLastSuccess = true
+                    }
+
+                    previousBuild = previousBuild.previousBuild
                 }
-                else if (previousResult in ['FAILURE', 'UNSTABLE']) {
+
+                if (failureSinceLastSuccess) {
+                    echo "A previous FAILURE/UNSTABLE build was found since the last success. Sending RECOVERED notification."
                     sendTeamsNotification('RECOVERED', env.BRANCH_NAME_SAFE)
+                } else if (!previousSuccessFound) {
+                    echo "No previous successful build exists. Sending initial SUCCESS notification."
+                    sendTeamsNotification('SUCCESS', env.BRANCH_NAME_SAFE)
+                } else {
+                    echo "No failure found since the last successful build. Teams notification skipped."
                 }
-                else {
-                    echo "Teams notification skipped: previous build result was ${previousResult ?: 'unknown'}."
-                }
+            } else {
+                echo "Teams notifications are disabled for branch: ${env.BRANCH_NAME_SAFE ?: env.BRANCH_NAME}"
             }
 
         } catch (err) {
 
             currentBuild.result = 'FAILURE'
 
-            // Notify every failed dev/uat build. Other branches are ignored.
+            // Notify every failed dev/uat build. All other branches are ignored.
             def notificationBranch = env.BRANCH_NAME_SAFE ?: env.BRANCH_NAME
             sendTeamsNotification('FAILED', notificationBranch)
 
