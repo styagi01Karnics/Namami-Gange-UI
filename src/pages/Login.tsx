@@ -5,6 +5,7 @@ import { ico } from '../components/ui/Ico'
 import SupportIcon from '../components/ui/SupportIcon'
 import Logo from '../components/ui/Logo'
 import { useAuth } from '../auth/AuthContext'
+import { AUTH_API_URL } from '../auth/session'
 
 const DASHBOARD_LOGO = '/dashboard/logo-uttarakhand.png'
 
@@ -69,6 +70,14 @@ export default function Login() {
     e.preventDefault()
     setSubmitting(true)
     try {
+      const authUpstreamBase = import.meta.env.VITE_AUTH_API_BASE_URL
+      console.debug('[Sign in] API routing:', {
+        method: 'POST',
+        browserUrl: new URL(`${AUTH_API_URL}/auth/login`, window.location.origin).href,
+        upstreamUrl: authUpstreamBase
+          ? new URL('/api/auth/login', authUpstreamBase).href
+          : 'VITE_AUTH_API_BASE_URL is unset; check the Vite proxy configuration',
+      })
       await login(email.trim(), password, remember)
       navigate('/dashboard', { replace: true })
     } catch (err) {

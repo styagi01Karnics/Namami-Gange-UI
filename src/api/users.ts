@@ -12,6 +12,7 @@ const USER_PAGE_API_URL = API_BASE_URL.userPage
 export type UserItem = {
   id: string
   userId: string
+  userCode?: string
   firstName?: string
   lastName?: string
   name: string

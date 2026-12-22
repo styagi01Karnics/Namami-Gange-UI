@@ -1,5 +1,6 @@
 import { authFetch } from '../auth/session'
 import { API_BASE_URL, ENDPOINTS } from '../config/api'
+import { fetchUser } from './users'
 
 const SUPPORT_API = API_BASE_URL.supportTicket
 
@@ -272,7 +273,12 @@ function toTicketDetail(
       message: latest?.remarks || detail.subject,
       on: formatStamp(detail.updatedAt),
     },
-    raisedBy: { userId: String(detail.userId), name: `User ${detail.userId}`, phone: '' },
+    raisedBy: {
+      userId: String(detail.userId),
+      userCode: String(detail.userId),
+      name: `User ${detail.userId}`,
+      phone: '',
+    },
     assignedTo: {
       userId: assignee,
       name: assignee ? `User ${assignee}` : 'Not assigned',
@@ -401,12 +407,23 @@ export async function fetchAdminTicketRows(filters: {
 
 export async function fetchAdminTicketView(ticketNo: string, categories: ApiCategory[]): Promise<SupportTicketDetail> {
   const path = ENDPOINTS.supportTickets.admin
-  const [detail, messages, timeline] = await Promise.all([
-    request<ApiTicketDetail>(path.byNo(ticketNo)),
+  const detailRequest = request<ApiTicketDetail>(path.byNo(ticketNo))
+  const [detail, messages, timeline, user] = await Promise.all([
+    detailRequest,
     request<ApiMessage[]>(path.messages(ticketNo)),
     request<ApiTimelineEvent[]>(path.timeline(ticketNo)),
+    detailRequest.then((ticket) => fetchUser(String(ticket.userId))),
   ])
-  return toTicketDetail(detail, categories, messages, timeline)
+  const ticket = toTicketDetail(detail, categories, messages, timeline)
+  return {
+    ...ticket,
+    raisedBy: {
+      userId: user.userId,
+      userCode: user.userCode ?? user.userId,
+      name: `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() || 'User',
+      phone: user.phone ?? '',
+    },
+  }
 }
 
 export function downloadAdminTicketAttachment(ticketNo: string, attachment: { id: number; name: string }) {
