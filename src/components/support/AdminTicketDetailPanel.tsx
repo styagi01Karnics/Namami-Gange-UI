@@ -79,7 +79,7 @@ export default function AdminTicketDetailPanel({
 
         <div className="mt-[16px] grid grid-cols-3 gap-[16px]">
           <PersonCard label="Raised By" idLabel="User Code" person={ticket.raisedBy} stretch />
-          <PersonCard label="Assigned To" person={ticket.assignedTo} stretch />
+          <PersonCard label="Assigned To" person={ticket.assignedTo} stretch showId={!ticket.assignedTo.userId} />
           <LastUpdatedCard update={ticket.lastUpdate} stretch />
         </div>
 

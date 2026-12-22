@@ -408,11 +408,16 @@ export async function fetchAdminTicketRows(filters: {
 export async function fetchAdminTicketView(ticketNo: string, categories: ApiCategory[]): Promise<SupportTicketDetail> {
   const path = ENDPOINTS.supportTickets.admin
   const detailRequest = request<ApiTicketDetail>(path.byNo(ticketNo))
-  const [detail, messages, timeline, user] = await Promise.all([
+  const [detail, messages, timeline, user, assignee] = await Promise.all([
     detailRequest,
     request<ApiMessage[]>(path.messages(ticketNo)),
     request<ApiTimelineEvent[]>(path.timeline(ticketNo)),
     detailRequest.then((ticket) => fetchUser(String(ticket.userId))),
+    detailRequest.then((ticket) =>
+      ticket.assignedTo == null || !String(ticket.assignedTo).trim()
+        ? null
+        : fetchUser(String(ticket.assignedTo)),
+    ),
   ])
   const ticket = toTicketDetail(detail, categories, messages, timeline)
   return {
@@ -423,6 +428,13 @@ export async function fetchAdminTicketView(ticketNo: string, categories: ApiCate
       name: `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() || 'User',
       phone: user.phone ?? '',
     },
+    assignedTo: assignee
+      ? {
+          ...ticket.assignedTo,
+          name: `${assignee.firstName ?? ''} ${assignee.lastName ?? ''}`.trim() || assignee.name || 'User',
+          phone: assignee.phone ?? '',
+        }
+      : ticket.assignedTo,
   }
 }
 
