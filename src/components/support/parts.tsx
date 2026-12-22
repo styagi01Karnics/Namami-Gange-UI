@@ -60,13 +60,13 @@ export function TicketIdentity({ ticket }) {
 }
 
 /** Avatar + name + phone card used by "Raised By" and "Assigned To". */
-export function PersonCard({ label, person }) {
+export function PersonCard({ label, person, idLabel = 'User ID' }) {
   return (
     <div>
       <SectionLabel>{label}</SectionLabel>
       <div className="mt-[9px] rounded-[10px] border border-[#BFD8F8] bg-white px-[13px] py-[12px]">
         <p className="text-[12.5px] leading-4 text-ink-soft">
-          User ID : <span className="font-semibold text-brand-link">{person.userId}</span>
+          {idLabel} : <span className="font-semibold text-brand-link">{person.userCode ?? person.userId ?? '—'}</span>
         </p>
         <div className="mt-[10px] flex items-center gap-[10px]">
           <span className="h-[36px] w-[36px] shrink-0 rounded-full bg-[#D9DFE7]" />
