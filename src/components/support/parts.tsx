@@ -60,11 +60,11 @@ export function TicketIdentity({ ticket }) {
 }
 
 /** Avatar + name + phone card used by "Raised By" and "Assigned To". */
-export function PersonCard({ label, person, idLabel = 'User ID' }) {
+export function PersonCard({ label, person, idLabel = 'User ID', stretch = false }) {
   return (
-    <div>
+    <div className={stretch ? 'flex h-full flex-col' : ''}>
       <SectionLabel>{label}</SectionLabel>
-      <div className="mt-[9px] rounded-[10px] border border-[#BFD8F8] bg-white px-[13px] py-[12px]">
+      <div className={`mt-[9px] rounded-[10px] border border-[#BFD8F8] bg-white px-[13px] py-[12px] ${stretch ? 'flex-1' : ''}`}>
         <p className="text-[12.5px] leading-4 text-ink-soft">
           {idLabel} : <span className="font-semibold text-brand-link">{person.userCode ?? person.userId ?? '—'}</span>
         </p>
@@ -80,11 +80,11 @@ export function PersonCard({ label, person, idLabel = 'User ID' }) {
   )
 }
 
-export function LastUpdatedCard({ update }) {
+export function LastUpdatedCard({ update, stretch = false }) {
   return (
-    <div>
+    <div className={stretch ? 'flex h-full flex-col' : ''}>
       <SectionLabel>Last Updated</SectionLabel>
-      <div className="mt-[9px] rounded-[10px] border border-[#BFD8F8] bg-white px-[13px] py-[12px]">
+      <div className={`mt-[9px] rounded-[10px] border border-[#BFD8F8] bg-white px-[13px] py-[12px] ${stretch ? 'flex-1' : ''}`}>
         <p className="truncate text-[13.5px] font-semibold leading-5 text-ink">{update.message}</p>
         <DateLine label="Last Update On" value={update.on} className="mt-[9px]" />
       </div>
